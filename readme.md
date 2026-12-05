@@ -74,6 +74,37 @@ let twisted = sdBox(p3(0, 1, 0), v3(0.85, 0.3, 0.3)).opTwist(2.2)
 let mesh = twisted.polygonize(bounds3(p3(-1.6, 0, -1.6), p3(1.6, 2, 1.6)), step = 0.025)
 ```
 
+### Manifold Dual Contouring
+
+`polygonizeDC` is an alternative polygonizer built on a sparse octree
+([Dual Contouring of Hermite Data](https://www.cs.rice.edu/~jwarren/papers/dualcontour.pdf),
+Ju/Zhou/Hu 2002; [Manifold Dual Contouring](https://people.engr.tamu.edu/schaefer/research/dualsimp_tvcg.pdf),
+Schaefer/Ju/Warren 2007). Compared to `polygonize` it:
+
+- adapts the octree to the shape: flat regions are covered by a few large cells
+  (at most `4 * step` wide), curved and sharp regions are refined down to `step`,
+  so the same `step` produces far fewer triangles;
+- preserves sharp features (box corners and edges) almost exactly by placing one
+  vertex per surface cell at the minimizer of a quadratic error function over
+  the crossing points and normals (`sharpFeatures`, on by default), including
+  the ones that do not align with the lattice (rotated boxes, twisted shapes);
+- outputs closed manifold meshes: cells that cannot be described by a single
+  surface sheet are subdivided past `step` (down to `step / 8`), and every
+  vertex stays inside its cell.
+
+```nim
+let mesh: Grid3 = shape.polygonizeDC(step = 0.05)
+```
+
+`errorFactor` (default `0.05`) controls the curvature-driven refinement: larger
+values produce coarser meshes, `0` disables curvature refinement.
+
+The surface is located by the sign changes of the field, so features thinner
+than `step / 8` (thin sheets, needle tips, the material wedge next to a shallow
+concave crease) cannot be seen; there the mesh may contain a few non-manifold
+pinch points, but it stays closed. Operators breaking the distance field
+(`opTwist`, `opCheapBend`, `opDisplace`) work as well, with explicit `bounds`.
+
 2D SDFs (`Sdf2`) can be extruded and revolved into 3D: `sdCircle(...).opExtrusion(0.5)`,
 `sdCircle(...).opRevolution(1.0)`.
 
